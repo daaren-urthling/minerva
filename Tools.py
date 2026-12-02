@@ -144,6 +144,89 @@ class StockLevelTool(Tool):
     def run(self, **args: Any) -> Any:
         return self.owner.mago_mcp.item_stock_level(**args)
 
+class DiscoverMagoSemantics(Tool):
+    name = "discover_mago_semantics"
+    description = (
+        "Find Mago ontology elements and resources that represent "
+        "the business concepts or information mentioned by the user in a natural-language expression."
+        "Use this tool when the user refers to business information, entities, properties or relationships "
+        "and the corresponding Mago structures are not already known. Extract and submit concise semantic "
+        "expressions separately when they represent different concepts."
+    )
+    parameters = {
+        "expressions": {
+            "type": "array",
+            "items": {
+                "type": "string"
+            },
+            "description": (
+                "Concise business concepts or information needs extracted from the user's request. "
+                "Submit distinct concepts separately, excluding specific entity names and literal values."
+            )
+        }
+    }
+
+    def validate(self, args: dict[str, Any]) -> None:
+        if not args["expressions"].strip():
+            raise ValueError("expressions are required and cannot be empty")
+
+    def run(self, **args: Any) -> Any:
+        return self.owner.semantic.discover_mago_semantics(**args)
+
+class QueryMagoData(Tool):
+    name = "query_mago_data"
+    description = (
+        "Query actual business data from Mago ERP using ontology resources identified through semantic discovery."
+        "Use this tool to retrieve business records and field values from Mago data sources."
+        "Specify the data source, requested fields, and optional filters using ontology resource identifiers."
+        "If the required resources are unknown, first use discover_mago_semantics."
+        "Never invent resource identifiers, field names, or relationships."
+    )
+    parameters = {
+        "type": "object",
+        "properties": {
+        "source": {
+            "type": "string",
+            "description": "Ontology URI of the Mago DBT to query."
+        },
+        "fields": {
+            "type": "array",
+            "items": {
+            "type": "string"
+            },
+            "description": "Ontology URIs of the fields to retrieve."
+        },
+        "filters": {
+            "type": "array",
+            "description": "Conditions used to select matching records.",
+            "items": {
+            "type": "object",
+            "properties": {
+                "field": {
+                "type": "string"
+                },
+                "operator": {
+                "type": "string",
+                "enum": ["eq", "contains", "startsWith", "gt", "gte", "lt", "lte"]
+                },
+                "value": {
+                "type": "string"
+                }
+            },
+            "required": ["field", "operator", "value"]
+            }
+        }
+        },
+        "required": ["source", "fields"]
+    }
+
+    def validate(self, args: dict[str, Any]) -> None:
+       if not args["source"] or not args["fields"] or not args["filters"]:
+            raise ValueError("source, fields and filters are all required")
+
+    def run(self, **args: Any) -> Any:
+        return self.owner.semantic.query_mago_data(**args)
+
 
 class DelegateTool(Tool):
     name = "delegate"
@@ -184,11 +267,13 @@ class DelegateTool(Tool):
 def build_tools(owner: Any) -> dict[str, Tool]:
     """Build Minerva's tool registry, including DELEGATE only when allowed."""
     instances: list[Tool] = [
-        CustomerInfoTool(owner),
-        SearchPeopleTool(owner),
-        ItemInfoTool(owner),
-        SearchItemTool(owner),
-        StockLevelTool(owner),
+        # CustomerInfoTool(owner),
+        # SearchPeopleTool(owner),
+        # ItemInfoTool(owner),
+        # SearchItemTool(owner),
+        # StockLevelTool(owner),
+        DiscoverMagoSemantics(owner),
+        QueryMagoData(owner)        
     ]
 
     if owner.depth < owner.max_depth:

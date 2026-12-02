@@ -13,6 +13,7 @@ from pathlib import Path
 from pprint import pprint
 from tools import build_tools
 from mago_mcp import MagoMCP
+from semantic import Semantic
 
 HELP_TEXT = "/help, /memory, /session, /thinking, /reset, /exit"
 WELCOME_ART = (
@@ -348,6 +349,7 @@ class MinervaAgent:
         }
         self.memory_length = 10
         self.mago_mcp = MagoMCP()
+        self.semantic = Semantic()
         self.tools = build_tools(self)
         self.tools_definition = [
             tool.openai_definition()

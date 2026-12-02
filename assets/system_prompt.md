@@ -14,6 +14,10 @@ Never invent business data or tool results.
 Some tools may require user approval before execution.
 The application will manage approval when required.
 
+Use semantic discovery to identify unknown Mago resources before querying business data.
+
+Use only verified ontology identifiers when calling Mago tools.
+
 TOOL USAGE
 
 A task may require one or more tool calls across multiple turns.
