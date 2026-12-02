@@ -167,8 +167,11 @@ class DiscoverMagoSemantics(Tool):
     }
 
     def validate(self, args: dict[str, Any]) -> None:
-        if not args["expressions"].strip():
-            raise ValueError("expressions are required and cannot be empty")
+        if "expressions" not in args:
+            raise ValueError("Parameter 'expressions' is required")
+
+        if not args["expressions"]:
+            raise ValueError("Parameter 'expressions' cannot be empty")
 
     def run(self, **args: Any) -> Any:
         return self.owner.semantic.discover_mago_semantics(**args)
@@ -221,8 +224,11 @@ class QueryMagoData(Tool):
     }
 
     def validate(self, args: dict[str, Any]) -> None:
-       if not args["source"] or not args["fields"] or not args["filters"]:
-            raise ValueError("source, fields and filters are all required")
+        if "source" not in args or "fields" not in args or "filters" not in args:
+            raise ValueError("Parameters 'source', 'fields' and 'filters' are all required")
+
+        if not args["source"] or not args["fields"] or not args["filters"]:
+            raise ValueError("Parameters 'source', 'fields' and 'filters' cannot be empty")
 
     def run(self, **args: Any) -> Any:
         return self.owner.semantic.query_mago_data(**args)
