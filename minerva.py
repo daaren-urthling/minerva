@@ -11,7 +11,7 @@ import os
 from datetime import datetime, timezone
 from pathlib import Path
 from pprint import pprint
-from tools import build_tools
+from tools import build_tools, Tool
 from mago_mcp import MagoMCP
 from semantic import Semantic
 
@@ -56,6 +56,9 @@ MAX_HISTORY = 12000
 DEFAULT_LITELLM_HOST = "http://localhost:4000/v1"
 DEFAULT_OLLAMA_HOST = "http://localhost:11434/v1"
 
+# running modes: as a regular agent, or as a semantic extractor (different prompt, no tools)
+MINERVA_MODE = "minerva"
+SEMANTIC_MODE = "semantic"
 
 
 ##############################
@@ -161,12 +164,14 @@ class OpenAPIModelClient:
         payload = {
             "model": self.model,
             "messages": messages,
-            "tools": tools,
             "stream": True,
             "max_tokens": max_new_tokens,
             "temperature": self.temperature,
             "top_p": self.top_p,
         }
+        if tools:
+            payload["tools"] = tools
+
         request = urllib.request.Request(
             self.host + "/chat/completions",
             data=json.dumps(payload).encode("utf-8"),
@@ -319,6 +324,7 @@ class OpenAPIModelClient:
 class MinervaAgent:
     def __init__(
         self,
+        mode,
         model_client,
         subscription,
         session_store,
@@ -330,6 +336,7 @@ class MinervaAgent:
         max_depth=1,
         read_only=False,
     ):
+        self.mode = mode
         self.model_client = model_client
         self.subscription = subscription
         self.root = base_path()
@@ -350,11 +357,14 @@ class MinervaAgent:
         self.memory_length = 10
         self.mago_mcp = MagoMCP()
         self.semantic = Semantic()
-        self.tools = build_tools(self)
-        self.tools_definition = [
-            tool.openai_definition()
-            for tool in self.tools.values()
-        ]
+        self.tools: dict[str, Tool] = {}
+        self.tools_definition = []
+        if self.mode == MINERVA_MODE:
+            self.tools = build_tools(self)
+            self.tools_definition = [
+                tool.openai_definition()
+                for tool in self.tools.values()
+            ]
 
         self.prefix = self.build_prefix()
         self.session_path = self.session_store.save(self.session)
@@ -388,8 +398,11 @@ class MinervaAgent:
     #### 2) Prompt Shape And Cache Reuse #######
     ############################################
     def build_prefix(self):
+
+        if self.mode == SEMANTIC_MODE:
+            return Path(base_path(), "assets", "semantic_prompt.md").read_text(encoding="utf-8")
         
-        rules = Path(base_path(), "assets", "system_prompt.md").read_text(encoding="utf-8")
+        rules = Path(base_path(), "assets", "minerva_prompt.md").read_text(encoding="utf-8")
 
         subscription_info = Path(base_path(), "assets", "subscription_info.md").read_text(encoding="utf-8")
 
@@ -703,6 +716,7 @@ class MinervaAgent:
         if not task:
             raise ValueError("task must not be empty")
         child = MinervaAgent(
+            mode=self.mode,
             model_client=self.model_client,
             subscription=self.subscription,
             session_store=self.session_store,
@@ -791,6 +805,7 @@ def build_agent(args):
         session_id = store.latest()
     if session_id:
         return MinervaAgent.from_session(
+            mode=args.mode,
             model_client=model,
             subscription=subscription,
             session_store=store,
@@ -800,6 +815,7 @@ def build_agent(args):
             max_new_tokens=args.max_new_tokens,
         )
     return MinervaAgent(
+        mode=args.mode,
         model_client=model,
         subscription=subscription,
         session_store=store,
@@ -831,6 +847,7 @@ def build_arg_parser():
     parser.add_argument("--max-new-tokens", type=int, default=512, help="Maximum model output tokens per step.")
     parser.add_argument("--temperature", type=float, default=0.2, help="Sampling temperature sent to the model.")
     parser.add_argument("--top-p", type=float, default=0.9, help="Top-p sampling value sent to the model.")
+    parser.add_argument("--mode", default=MINERVA_MODE, help="answer mode: \"minerva\" -> normal agentic behavior, \"semantic\" -> answer as a semantic extractor")
     return parser
 
 
@@ -853,7 +870,7 @@ def main(argv=None):
 
     while True:
         try:
-            user_input = input("\nminerva> ").strip()
+            user_input = input(f"\n{agent.mode}> ").strip()
         except (EOFError, KeyboardInterrupt):
             print("")
             return 0
