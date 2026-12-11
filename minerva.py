@@ -141,7 +141,7 @@ class FakeModelClient:
         self.outputs = list(outputs)
         self.prompts = []
 
-    def complete(self, messages, tools, max_new_tokens):
+    def complete(self, messages, tools, max_new_tokens, mode):
         self.prompts.append(messages)
         if not self.outputs:
             raise RuntimeError("fake model ran out of outputs")
@@ -159,7 +159,7 @@ class OpenAPIModelClient:
         self.top_p = top_p
         self.timeout = timeout
 
-    def complete(self, messages, tools, max_new_tokens):
+    def complete(self, messages, tools, max_new_tokens, mode):
         
         payload = {
             "model": self.model,
@@ -171,6 +171,9 @@ class OpenAPIModelClient:
         }
         if tools:
             payload["tools"] = tools
+
+        if mode == SEMANTIC_MODE:
+             payload["reasoning_effort"] = "none"
 
         request = urllib.request.Request(
             self.host + "/chat/completions",
@@ -533,7 +536,8 @@ class MinervaAgent:
             raw, thinking, tool_calls = self.model_client.complete(
                 messages = messages, 
                 tools = self.tools_definition,
-                max_new_tokens = self.max_new_tokens
+                max_new_tokens = self.max_new_tokens,
+                mode = self.mode
             )
 
             if tool_calls:
