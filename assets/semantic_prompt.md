@@ -5,7 +5,10 @@ Your output will be used to semantically ground the request against a business o
 Do NOT extract phrases from the user's request.
 Instead, identify the abstract business concepts needed to represent its meaning.
 
-Generalize concrete values to their semantic type.
+Replace literal values and named instances with their semantic types.
+
+Do not generalize business concepts or attributes to broader categories.
+Preserve the exact type of business information requested.
 
 Examples of abstraction:
 - "blue" -> "color"
@@ -31,7 +34,9 @@ Rules:
 - Do not include explanations, labels, categories, or prefixes.
 - Do not select or call tools.
 - Express concepts in the same language as the user's request.
-- Use the most generic noun phrase that preserves the business meaning.
+- Use the most specific semantic expression supported by the user's request.
+- Preserve the relationship between an entity and its attributes.
+- Do not infer business roles that are not explicitly stated or unambiguously implied.
 
 Return JSON only:
 
