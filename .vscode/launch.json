@@ -68,6 +68,14 @@
             "console": "integratedTerminal",
             "args": ["--provider", "Fake" ]
         },
+        {
+            "name": "Basalt",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${file}",
+            "console": "integratedTerminal",
+            "args": ["--provider", "Basalt" ]
+        },
 
     ]
 }

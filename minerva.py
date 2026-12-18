@@ -55,6 +55,9 @@ MAX_HISTORY = 12000
 
 DEFAULT_LITELLM_HOST = "http://localhost:4000/v1"
 DEFAULT_OLLAMA_HOST = "http://localhost:11434/v1"
+DEFAULT_BASALT_HOST = "http://localhost:8080/v1"
+
+DEFAULT_OLLAMA_MODEL = "qwen3.5:4b"
 
 # running modes: as a regular agent, or as a semantic extractor (different prompt, no tools)
 MINERVA_MODE = "minerva"
@@ -737,7 +740,24 @@ class MinervaAgent:
         child.session["memory"]["notes"] = self.session["memory"]["notes"]
         return "delegate_result:\n" + child.request(task)
 
+def get_basalt_model(base_url: str = DEFAULT_BASALT_HOST) -> str:
+    """Returns the model loaded in Basalt."""
+
+    with urllib.request.urlopen(
+        f"{base_url.rstrip('/')}/models",
+        timeout=5
+    ) as response:
+        data = json.load(response)
+
+    models = data.get("data", [])
+
+    if not models:
+        raise RuntimeError("Basalt: no model loaded")
+
+    return models[0]["id"]
+
 def build_welcome(agent, model, host):
+    
     width = max(68, min(shutil.get_terminal_size((80, 20)).columns, 84))
     inner = width - 4
     gap = 3
@@ -778,25 +798,34 @@ def build_welcome(agent, model, host):
     )
     return "\n".join([line, *rows, line])
 
-def build_agent(args):
+def build_agent(args, model):
     subscription = SubscriptionContext.build(args.subscription)
     store = SessionStore(base_path() / ".minerva" / "sessions")
     if (args.provider == "Ollama"):
-        model = OpenAPIModelClient(
-            model=args.model,
+        client = OpenAPIModelClient(
+            model=model,
             host=args.host or DEFAULT_OLLAMA_HOST,
             api_key="ollama",
             temperature=args.temperature,
             top_p=args.top_p,
             timeout=args.timeout,
         )
+    elif (args.provider == "Basalt"):
+        client = OpenAPIModelClient(
+            model=model,
+            host=args.host or DEFAULT_BASALT_HOST,
+            api_key="basalt",
+            temperature=args.temperature,
+            top_p=args.top_p,
+            timeout=args.timeout,
+        )
     elif (args.provider == "Fake"):
-        model = FakeModelClient(
+        client = FakeModelClient(
            outputs_file = "test_output_1.json",
         )
     else:
-        model = OpenAPIModelClient(
-            model=args.model,
+        client = OpenAPIModelClient(
+            model=model,
             host=args.host or DEFAULT_LITELLM_HOST,
             api_key="sk-yOHDbHo20oItSWOCNEmmYA",
             temperature=args.temperature,
@@ -810,7 +839,7 @@ def build_agent(args):
     if session_id:
         return MinervaAgent.from_session(
             mode=args.mode,
-            model_client=model,
+            model_client=client,
             subscription=subscription,
             session_store=store,
             session_id=session_id,
@@ -820,7 +849,7 @@ def build_agent(args):
         )
     return MinervaAgent(
         mode=args.mode,
-        model_client=model,
+        model_client=client,
         subscription=subscription,
         session_store=store,
         approval_policy=args.approval,
@@ -836,8 +865,8 @@ def build_arg_parser():
     )
     parser.add_argument("prompt", nargs="*", help="Optional one-shot prompt.")
     parser.add_argument("--subscription", default="StarBoltTrading", help="User subscription")
-    parser.add_argument("--provider", default="Ollama", help="Model provider: Ollama or LiteLLM")
-    parser.add_argument("--model", default="qwen3.5:4b", help="Model name.")
+    parser.add_argument("--provider", default="Ollama", help="Model provider: Ollama, Basalt or LiteLLM")
+    parser.add_argument("--model", default="", help="Model name.")
     parser.add_argument("--host", default="", help="Model server URL.")
     parser.add_argument("--timeout", type=int, default=300, help="Provider request timeout in seconds.")
     parser.add_argument("--resume", default=None, help="Session id to resume or 'latest'.")
@@ -857,9 +886,17 @@ def build_arg_parser():
 
 def main(argv=None):
     args = build_arg_parser().parse_args(argv)
-    agent = build_agent(args)
 
-    print(build_welcome(agent, model=args.model, host=args.host))
+    if args.provider == "Ollama":
+        model = args.model or DEFAULT_OLLAMA_MODEL
+    if args.provider == "Basalt":
+        model = get_basalt_model()
+    else:
+        model = args.model
+
+    agent = build_agent(args, model)
+
+    print(build_welcome(agent, model, host=args.host))
 
     if args.prompt:
         prompt = " ".join(args.prompt).strip()
