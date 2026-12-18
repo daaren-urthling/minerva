@@ -4,6 +4,8 @@ and the fax?
 
 where is it located?
 
+(test semantic extractions)
+
 give me the address of ACME srl
 
 Give me the address of customer ACME
@@ -23,3 +25,5 @@ Which suppliers delivered products to our warehouse in November?
 Show me the available inventory quantity for blue bicycles.
 
 Which customers purchased products supplied by ACME?
+
+Which are the most sold articles of the last three months?

@@ -430,11 +430,11 @@ class MinervaAgent:
     ########################################################
     #### 2) Prompt Shape And Cache Reuse (Continued) #######
     ########################################################
-    def build_user_message(self,user_input):
+    def build_user_message(self, user_input, mode):
 
         memory = self.memory_text()
 
-        if memory:
+        if memory and mode != SEMANTIC_MODE:
             content = f"<cached_context>{memory}</cached_context><user_request>{user_input}</user_request>".strip()
         else:
             content = user_input
@@ -444,7 +444,7 @@ class MinervaAgent:
             "content": content
         }
 
-    def build_messages(self, user_input):
+    def build_messages(self, user_input, mode):
         messages = [
             {
                 "role" : "system",
@@ -452,7 +452,7 @@ class MinervaAgent:
             }
         ]
 
-        user_message = self.build_user_message(user_input)
+        user_message = self.build_user_message(user_input, mode)
 
         self.record(user_message | {"created_at": now()}, messages)
 
@@ -531,7 +531,7 @@ class MinervaAgent:
         attempts = 0
         max_attempts = max(self.max_steps * 3, self.max_steps + 4)
 
-        messages = self.build_messages(user_input)
+        messages = self.build_messages(user_input, self.mode)
 
         while attempts < max_attempts:
             attempts += 1
